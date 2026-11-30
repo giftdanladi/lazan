@@ -1,16 +1,22 @@
 {
   "expo": {
-    "name": "lazanapp",
-    "slug": "lazanapp",
+    "name": "lazan",
+    "slug": "lazan",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "lazanapp",
+    "scheme": "lazan",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.lazan.app",
+      "buildNumber": "1",
+      "supportsTablet": false
     },
     "android": {
+      "package": "com.lazan.app",
+      "versionCode": 1,
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -20,7 +26,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "server",
+      "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -31,6 +37,15 @@
           "backgroundColor": "#208AEF",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
+        }
+      ],
+      "expo-video",
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow Lazan to save generated videos to your photo library.",
+          "savePhotosPermission": "Allow Lazan to save generated videos to your photo library."
         }
       ]
     ],
