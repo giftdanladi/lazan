@@ -36,14 +36,16 @@ export const isRunningInExpoGo = (): boolean => {
  * - In Expo Go: RevenueCat requires a Test Store key (starts with 'test_')
  * - In Production / Development Builds (EAS / native): Uses the live Apple/Google key ('appl_...')
  */
-export const REVENUECAT_APPLE_KEY =
-  process.env.EXPO_PUBLIC_REVENUE_CAT_APPLE ||
-  process.env.EXPO_PUBLIC_REVENUE_CAT ||
-  '';
+const REVENUECAT_PRODUCTION_KEY = process.env.EXPO_PUBLIC_REVENUE_CAT || '';
 
 export const REVENUECAT_GOOGLE_KEY =
+  REVENUECAT_PRODUCTION_KEY ||
   process.env.EXPO_PUBLIC_REVENUE_CAT_GOOGLE ||
-  process.env.EXPO_PUBLIC_REVENUE_CAT ||
+  '';
+
+export const REVENUECAT_APPLE_KEY =
+  REVENUECAT_PRODUCTION_KEY ||
+  process.env.EXPO_PUBLIC_REVENUE_CAT_APPLE ||
   '';
 
 export const REVENUECAT_TEST_KEY =
