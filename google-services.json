@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "893991106391",
-    "project_id": "lazan-a9ce1",
-    "storage_bucket": "lazan-a9ce1.firebasestorage.app"
+    "project_number": "822907364559",
+    "project_id": "lazan-3054a",
+    "storage_bucket": "lazan-3054a.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:893991106391:android:a79f35a1c1c4d8af1b7012",
+        "mobilesdk_app_id": "1:822907364559:android:1214df7ac94fbb0a0583ba",
         "android_client_info": {
-          "package_name": "com.lazan.app"
+          "package_name": "app.lazan"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBU-eZX6JGEWEls4RmQnV-XMquuCgyXS34"
+          "current_key": "AIzaSyCYt3xVIarFdgBq_yiIrRLp9tsxZTmcCoU"
         }
       ],
       "services": {

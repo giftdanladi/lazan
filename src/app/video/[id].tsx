@@ -254,7 +254,6 @@ export default function VideoResultScreen() {
 
       // Native platform (iOS / Android)
       setDownloadProgress(20);
-      const permission = await MediaLibrary.requestPermissionsAsync();
 
       let localFilePath = videoUri;
 
@@ -281,20 +280,16 @@ export default function VideoResultScreen() {
       }
 
       // Save asset to user's Photo / Media library
-      if (permission.granted) {
-        setDownloadProgress(85);
-        const asset = await MediaLibrary.createAssetAsync(localFilePath);
-
-        try {
-          const album = await MediaLibrary.getAlbumAsync('Lazan');
-          if (!album) {
-            await MediaLibrary.createAlbumAsync('Lazan', asset, false);
-          } else {
-            await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
+      try {
+        if (Platform.OS === 'ios') {
+          const permission = await MediaLibrary.requestPermissionsAsync(true);
+          if (!permission.granted) {
+            throw new Error('Photo library write permission was not granted.');
           }
-        } catch {
-          // Non-fatal if album addition fails
         }
+
+        setDownloadProgress(85);
+        await MediaLibrary.saveToLibraryAsync(localFilePath);
 
         try {
           await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -310,23 +305,18 @@ export default function VideoResultScreen() {
             'Your video has been saved directly to your phone camera roll.'
           );
         }, 300);
-      } else {
-        // Fallback to native system share/save sheet if camera roll permission wasn't granted
+      } catch (saveError) {
+        if (!(await Sharing.isAvailableAsync())) {
+          throw saveError;
+        }
+
+        await Sharing.shareAsync(localFilePath, {
+          dialogTitle: `Save or share "${video.title || 'Lazan Video'}"`,
+        });
         setDownloadProgress(null);
         Alert.alert(
-          'Photo Library Access Required',
-          'Permission to access your Photos library was not granted. Would you like to save or export the video file using the system share sheet?',
-          [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Save via Sheet',
-              onPress: async () => {
-                if (await Sharing.isAvailableAsync()) {
-                  await Sharing.shareAsync(localFilePath);
-                }
-              },
-            },
-          ]
+          'Save Options',
+          'Direct saving was unavailable. Use the system share sheet to save or share the video.'
         );
       }
     } catch (error: any) {
