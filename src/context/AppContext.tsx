@@ -329,7 +329,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
                   const match = INITIAL_VIDEOS.find((iv) => iv.id === v.id);
                   return {
                     ...v,
-                    videoUrl: match?.videoUrl || 'https://test-videos.co.uk/vids/sintel/mp4/h264/1080/Sintel_1080_10s_5MB.mp4',
+                    videoUrl: match?.videoUrl,
                   };
                 }
                 return v;
@@ -857,11 +857,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }, 1200);
 
     let aiResult: any = null;
+    let generationFailureReason: string | undefined;
     try {
-      // Allow up to 90 seconds for real Omni video generation
+      // Allow up to 3 minutes for real Omni video generation
       aiResult = await Promise.race([
         apiPromise,
-        new Promise((_, reject) => setTimeout(() => reject(new Error('Generation timeout')), 90000)),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Generation timeout')), 180000)),
       ]);
     } catch (err: any) {
       clearInterval(progressInterval);
@@ -890,12 +891,41 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         });
         throw err;
       }
+      generationFailureReason = err?.message || String(err);
       console.warn('[AppContext] AI Generation completed with fallback notice:', err);
     } finally {
       clearInterval(progressInterval);
     }
 
     if (isCancelledRef.current) throw new Error('Cancelled');
+
+    if (!aiResult?.videoUrl) {
+      const failureReason =
+        generationFailureReason ||
+        aiResult?.message ||
+        'The video engine did not return a video file. Please try again.';
+
+      setUser((prev) => {
+        const updated = {
+          ...prev,
+          creditsRemaining: prev.creditsRemaining + cost,
+        };
+        persistUser(updated);
+        return updated;
+      });
+
+      const error = `${failureReason} Your ${cost} credits have been refunded.`;
+      setGenerationState({
+        isGenerating: false,
+        currentStageIndex: 0,
+        progressPercent: 0,
+        stageName: 'Generation failed',
+        stageDetail: 'Your credits have been refunded.',
+        error,
+        generatedVideoId: null,
+      });
+      throw new Error(error);
+    }
 
     // Stage 4: Adding voice & acoustic mastering
     setGenerationState((prev) => ({
@@ -927,16 +957,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ? `${baseThumbnail}&ar=1:1`
       : baseThumbnail;
 
-    const STYLE_SAMPLE_VIDEOS: Record<string, string> = {
-      cinematic: 'https://test-videos.co.uk/vids/sintel/mp4/h264/1080/Sintel_1080_10s_5MB.mp4',
-      movie: 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_5MB.mp4',
-      fashion: 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/1080/Jellyfish_1080_10s_5MB.mp4',
-      realistic: 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_5MB.mp4',
-      'social-media': 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/1080/Big_Buck_Bunny_1080_10s_5MB.mp4',
-      promotional: 'https://test-videos.co.uk/vids/sintel/mp4/h264/1080/Sintel_1080_10s_5MB.mp4',
-    };
-    const fallbackVideoUrl = STYLE_SAMPLE_VIDEOS[draft.styleId] || STYLE_SAMPLE_VIDEOS.cinematic;
-    const finalVideoUrl = aiResult?.videoUrl || fallbackVideoUrl;
+    const finalVideoUrl = aiResult.videoUrl;
 
     const effectivePrompt = isScriptMode ? partScriptText : draft.prompt;
     let title = aiResult?.title;

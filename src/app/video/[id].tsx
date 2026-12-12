@@ -32,19 +32,16 @@ import {
   prepareNextPartDraft,
 } from '@/services/scriptSegmentation';
 
-const DEFAULT_SAMPLE_VIDEO = 'https://test-videos.co.uk/vids/sintel/mp4/h264/1080/Sintel_1080_10s_5MB.mp4';
-
 export default function VideoResultScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { getVideoById, deleteVideo, updateDraft, draft } = useApp();
 
   const video = id ? getVideoById(id) : undefined;
-  const rawVideoUri = video?.videoUrl || DEFAULT_SAMPLE_VIDEO;
-  // Guard against any remaining broken commondatastorage URLs
-  const videoUri = rawVideoUri.includes('commondatastorage.googleapis.com')
-    ? DEFAULT_SAMPLE_VIDEO
-    : rawVideoUri;
+  const videoUri =
+    video?.videoUrl && !video.videoUrl.includes('commondatastorage.googleapis.com')
+      ? video.videoUrl
+      : null;
 
   // Initialize native video player with looping and audio enabled
   const player = useVideoPlayer(videoUri, (p) => {
@@ -148,14 +145,18 @@ export default function VideoResultScreen() {
     }
   }, [videoUri, player]);
 
-  if (!video) {
+  if (!video || !videoUri) {
     return (
       <SafeAreaView style={styles.safeArea}>
         <Header title="Video Result" showBack onBack={() => router.replace('/(tabs)/videos')} />
         <View style={styles.centerContainer}>
           <EmptyState
-            title="Video Not Found"
-            description="The requested video could not be loaded or may have been removed."
+            title={video ? 'Video Unavailable' : 'Video Not Found'}
+            description={
+              video
+                ? 'This video does not have a playable file. Return to your videos and try generating it again.'
+                : 'The requested video could not be loaded or may have been removed.'
+            }
             actionLabel="Back to My Videos"
             onAction={() => router.replace('/(tabs)/videos')}
           />

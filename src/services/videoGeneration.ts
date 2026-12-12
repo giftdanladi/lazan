@@ -525,10 +525,20 @@ Respond with ONLY valid JSON containing all ${targetSceneCount} scenes without m
     // Process Omni Video Render
     let generatedVideoUrl: string | undefined;
     let source: VideoGenerationResult['source'] = 'gemini-director';
+    let omniErrorMessage: string | undefined;
 
     if (omniResult.status === 'fulfilled') {
-      const interaction = omniResult.value;
-      const outputVideo = (interaction as any)?.output_video;
+      const interaction = omniResult.value as {
+        output_video?: { data?: string; uri?: string };
+        outputs?: { type?: string; data?: string; uri?: string }[];
+      } | null;
+      const directOutput = interaction?.output_video;
+      const outputVideo =
+        directOutput?.data || directOutput?.uri
+          ? directOutput
+          : interaction?.outputs?.find(
+              (output) => output?.type === 'video' && (output.data || output.uri)
+            );
 
       if (outputVideo?.data) {
         try {
@@ -557,22 +567,32 @@ Respond with ONLY valid JSON containing all ${targetSceneCount} scenes without m
           generatedVideoUrl = `data:video/mp4;base64,${outputVideo.data}`;
           source = 'google-omni';
         }
+      } else if (outputVideo?.uri) {
+        generatedVideoUrl = outputVideo.uri;
+        source = 'google-omni';
+      } else if (!isMock) {
+        omniErrorMessage = 'Google Omni completed without returning a video payload.';
       }
     } else {
       if (omniResult.reason instanceof OmniPolicyViolationError) {
         throw omniResult.reason;
       }
+      omniErrorMessage =
+        omniResult.reason instanceof Error
+          ? omniResult.reason.message
+          : String(omniResult.reason);
       console.warn('[VideoGeneration] Omni video generation notice:', omniResult.reason);
     }
 
     return {
-      success: true,
+      success: Boolean(generatedVideoUrl) || isMock,
       title,
       synopsis,
       narrationScript,
       scenes,
       videoUrl: generatedVideoUrl,
       source,
+      message: omniErrorMessage,
     };
   } catch (error: any) {
     if (error instanceof OmniPolicyViolationError) {
