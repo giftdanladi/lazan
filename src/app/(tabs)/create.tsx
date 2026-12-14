@@ -331,7 +331,7 @@ export default function CreateScreen() {
                     onPress={() => setShowGuidelinesModal(true)}
                     style={styles.guidelinesPillBtn}>
                     <Ionicons name="shield-checkmark-outline" size={12} color="#94A3B8" />
-                    <Text style={styles.guidelinesPillText}>Omni Guidelines</Text>
+                    <Text style={styles.guidelinesPillText}>Content Guidelines</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -1096,7 +1096,7 @@ export default function CreateScreen() {
                   <Ionicons name="shield-checkmark" size={24} color="#C084FC" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.guidelinesModalTitle}>Google Omni Guidelines</Text>
+                  <Text style={styles.guidelinesModalTitle}>Lazan Content Guidelines</Text>
                   <Text style={styles.guidelinesModalSubtitle}>
                     Tips for seamless AI video diffusion
                   </Text>
@@ -1124,7 +1124,7 @@ export default function CreateScreen() {
                 <View style={styles.guidelineSectionBlock}>
                   <View style={styles.guidelineSectionHeader}>
                     <Ionicons name="warning" size={16} color="#FBBF24" />
-                    <Text style={styles.guidelineSectionTitleYellow}>Policy Restricted by Google</Text>
+                    <Text style={styles.guidelineSectionTitleYellow}>Restricted Content</Text>
                   </View>
                   <Text style={styles.guidelineBullet}>• Real corporate trademarks or copyrighted franchises.</Text>
                   <Text style={styles.guidelineBullet}>• Graphic combat, firearms, weapons, or intense gore.</Text>
@@ -1135,7 +1135,7 @@ export default function CreateScreen() {
                 <View style={styles.guidelineRefactorNote}>
                   <Ionicons name="sparkles" size={14} color="#A855F7" />
                   <Text style={styles.guidelineRefactorNoteText}>
-                    If your script ever triggers a policy flag, Lazan's AI Film Director will counsel you and offer an instant AI Refactor to keep your story intact!
+                    If your script ever triggers a policy flag, Lazan AI's Film Director will counsel you and offer an instant AI Refactor to keep your story intact!
                   </Text>
                 </View>
               </ScrollView>

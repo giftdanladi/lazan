@@ -97,7 +97,7 @@ export default function GenerationScreen() {
               <View style={styles.policyIconCircle}>
                 <Ionicons name="shield-checkmark" size={28} color="#C084FC" />
               </View>
-              <Text style={styles.policyMainTitle}>Google Omni Content Guidelines</Text>
+              <Text style={styles.policyMainTitle}>Lazan Content Guidelines</Text>
               <Text style={styles.policyMainSubtitle}>
                 AI Director Policy Education & Prompt Refactor Council
               </Text>
@@ -222,12 +222,16 @@ export default function GenerationScreen() {
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.errorContainer}>
           <ErrorView
-            title="Generation Interrupted"
+            title={generationState.errorTitle || 'Unable to Generate Video'}
             message={generationState.error}
             onRetry={handleRetry}
             onGoBack={handleCancel}
-            retryLabel="Retry Generation"
+            retryLabel="Try Again"
             backLabel="Back to Studio"
+            showRefundBadge={
+              generationState.errorTitle !== 'Insufficient Credits' &&
+              generationState.errorTitle !== 'Create a Free Account'
+            }
           />
         </View>
       </SafeAreaView>
@@ -301,6 +305,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
   },
   topBar: {
     flexDirection: 'row',

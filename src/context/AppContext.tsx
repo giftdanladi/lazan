@@ -4,7 +4,11 @@ import { BrandAsset, INITIAL_VIDEOS, ScriptContinuation, ScriptPart, VideoItem }
 import { DURATION_OPTIONS, PlanTier, SUBSCRIPTION_PLANS } from '@/data/plans';
 import { VIDEO_STYLES } from '@/data/styles';
 import { VOICE_LANGUAGES } from '@/data/voices';
-import { generateAIVideo, generateSequentialScenes } from '@/services/videoGeneration';
+import {
+  generateAIVideo,
+  generateSequentialScenes,
+  getFriendlyGenerationError,
+} from '@/services/videoGeneration';
 import {
   segmentCustomScript,
   advanceScriptContinuation,
@@ -123,6 +127,7 @@ export interface ActiveGenerationState {
   stageName: string;
   stageDetail: string;
   error: string | null;
+  errorTitle?: string;
   policyGuidelineAlert?: PolicyGuidelineDetails | null;
   generatedVideoId: string | null;
 }
@@ -189,6 +194,7 @@ const defaultGenerationState: ActiveGenerationState = {
   stageName: '',
   stageDetail: '',
   error: null,
+  errorTitle: undefined,
   policyGuidelineAlert: null,
   generatedVideoId: null,
 };
@@ -680,6 +686,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         ...prev,
         isGenerating: false,
         error,
+        errorTitle: 'Create a Free Account',
       }));
       throw new Error(error);
     }
@@ -691,6 +698,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         ...prev,
         isGenerating: false,
         error: 'Insufficient credits. You need ' + cost + ' credits but only have ' + user.creditsRemaining + '.',
+        errorTitle: 'Insufficient Credits',
       }));
       throw new Error('Insufficient credits');
     }
@@ -750,6 +758,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             stageName: 'Scene generation interrupted',
             stageDetail: 'GPU node experienced a transient rendering fault.',
             error: "Something went wrong. We couldn't finish generating your video. Your " + cost + " credits have been refunded.",
+            errorTitle: 'Unable to Generate Video',
             generatedVideoId: null,
           });
           reject(new Error('Generation simulated failure'));
@@ -840,8 +849,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     await sleep(2000);
     if (isCancelledRef.current) throw new Error('Cancelled');
     const renderingDetail = activeContinuation && activeContinuation.totalParts > 1
-      ? `Rendering ${currentPartInfo?.label || `Part ${activeContinuation.currentPartNumber}`} (${activeContinuation.currentPartNumber}/${activeContinuation.totalParts}) via Gemini Omni...`
-      : 'Rendering neural frames via Gemini Omni Flash...';
+      ? `Rendering ${currentPartInfo?.label || `Part ${activeContinuation.currentPartNumber}`} (${activeContinuation.currentPartNumber}/${activeContinuation.totalParts}) in Lazan Studio...`
+      : 'Rendering high-definition frames in Lazan Studio...';
 
     setGenerationState((prev) => ({
       ...prev,
@@ -895,7 +904,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           currentStageIndex: 0,
           progressPercent: 0,
           stageName: 'Policy Guidance',
-          stageDetail: 'Google Omni content guidelines triggered.',
+          stageDetail: 'Content safety guidelines triggered.',
           error: null,
           policyGuidelineAlert: analysis,
           generatedVideoId: null,
@@ -925,7 +934,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return updated;
       });
 
-      const error = `${failureReason} Your ${cost} credits have been refunded.`;
+      const friendly = getFriendlyGenerationError(failureReason);
+      const error = `${friendly.message} Your ${cost} credits have been refunded.`;
       setGenerationState({
         isGenerating: false,
         currentStageIndex: 0,
@@ -933,6 +943,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         stageName: 'Generation failed',
         stageDetail: 'Your credits have been refunded.',
         error,
+        errorTitle: friendly.title,
         generatedVideoId: null,
       });
       throw new Error(error);

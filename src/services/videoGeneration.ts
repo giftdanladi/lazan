@@ -6,6 +6,74 @@ import { OmniPolicyViolationError } from './contentModeration';
 
 export const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
 
+export function getFriendlyGenerationError(rawError: string): { title: string; message: string } {
+  console.warn('[VideoGeneration] Raw generation error:', rawError);
+
+  const normalized = rawError.toLowerCase();
+  if (
+    normalized.includes('429') ||
+    normalized.includes('quota') ||
+    normalized.includes('resource_exhausted') ||
+    normalized.includes('billing') ||
+    normalized.includes('credit') ||
+    normalized.includes('limit') ||
+    normalized.includes('capacity') ||
+    normalized.includes('overloaded') ||
+    normalized.includes('503')
+  ) {
+    return {
+      title: 'Studio Capacity Reached',
+      message:
+        'Our video servers are experiencing high demand right now. Please try again in a few moments.',
+    };
+  }
+
+  if (
+    normalized.includes('api key') ||
+    normalized.includes('401') ||
+    normalized.includes('403') ||
+    normalized.includes('permission_denied') ||
+    normalized.includes('unauthenticated') ||
+    normalized.includes('missing expo_public')
+  ) {
+    return {
+      title: 'Service Temporarily Unavailable',
+      message:
+        'Video rendering is temporarily unavailable while we perform maintenance. Please try again shortly.',
+    };
+  }
+
+  if (
+    normalized.includes('timed out') ||
+    normalized.includes('timeout') ||
+    normalized.includes('deadline_exceeded')
+  ) {
+    return {
+      title: 'Render Timed Out',
+      message:
+        'Your video took longer than expected to render. Please try again or choose a shorter duration.',
+    };
+  }
+
+  if (
+    normalized.includes('network') ||
+    normalized.includes('fetch') ||
+    normalized.includes('offline') ||
+    normalized.includes('econn') ||
+    normalized.includes('enotfound')
+  ) {
+    return {
+      title: 'Connection Interrupted',
+      message: 'Please check your internet connection and try again.',
+    };
+  }
+
+  return {
+    title: 'Unable to Generate Video',
+    message: 'We ran into a temporary issue rendering your video. Please try again.',
+  };
+}
+
 // Singleton Google GenAI client
 let aiClient: GoogleGenAI | null = null;
 

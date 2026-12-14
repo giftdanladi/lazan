@@ -18,6 +18,14 @@ export class OmniPolicyViolationError extends Error {
   }
 }
 
+function sanitizeModerationText(text: string): string {
+  return text
+    .replace(/\bGoogle\s+Omni\b/gi, 'Lazan AI')
+    .replace(/\bGoogle\b/gi, 'Lazan')
+    .replace(/\bGemini\b/gi, 'Lazan AI')
+    .replace(/\bOmni\b/gi, 'Lazan AI');
+}
+
 /**
  * Analyzes a prompt or script that triggered Google Omni's content guidelines,
  * educates the user on why it was flagged, and generates a policy-compliant refactor.
@@ -37,7 +45,7 @@ export async function analyzeAndRefactorPrompt(
     const response = await ai.models.generateContent({
       model: 'gemini-3.8-flash',
       contents: `You are an AI Film Producer and Safety Compliance Specialist at Lazan Studios.
-The user submitted this prompt/script for Google Omni video generation, but it triggered Google's automated prohibited content guidelines:
+The user submitted this prompt/script for Lazan AI video generation, but it triggered the Lazan video engine's prohibited content guidelines:
 
 User's Text:
 """
@@ -47,18 +55,20 @@ ${trimmed}
 Visual Style: ${style}
 
 TASKS:
-1. Identify what specific words, concepts, or elements likely triggered Google's content guidelines (e.g. real brand names/trademarks, weapons/violence, sensitive terminology, copyright claims, or unsafe keywords).
-2. Write a warm, friendly, educational explanation in layman terms explaining WHY Google Omni's video engine flagged it, and what to keep in mind for future prompts.
+1. Identify what specific words, concepts, or elements likely triggered Lazan's content guidelines (e.g. real brand names/trademarks, weapons/violence, sensitive terminology, copyright claims, or unsafe keywords).
+2. Write a warm, friendly, educational explanation in layman terms explaining WHY Lazan's video engine flagged it, and what to keep in mind for future prompts.
 3. Write an expert AI-refactored version of the prompt/screenplay that:
    - 100% removes or replaces all prohibited/flagged elements with safe creative metaphors or generic artistic equivalents.
    - Strictly preserves the user's intended story arc, atmosphere, visual aesthetic, and character emotions.
    - Formulates it as a safe, highly cinematic visual script suitable for diffusion.
-4. Provide 3 quick, practical bullet tips for creating Omni-compliant video prompts.
+4. Provide 3 quick, practical bullet tips for creating Lazan AI-compliant video prompts.
+
+Never mention Google, Gemini, Omni, or any external provider name in any returned text.
 
 Respond in pure JSON without code fences:
 {
   "reason": "Brief summary of the policy trigger (e.g. Brand trademark / sensitive violence cue)",
-  "explanation": "Friendly 2-sentence explanation educating the user on why Google Omni flagged this.",
+  "explanation": "Friendly 2-sentence explanation educating the user on why Lazan's video engine flagged this.",
   "flaggedElements": ["element 1", "element 2"],
   "suggestedPrompt": "Refactored, compliant, cinematic prompt or script text",
   "educationalTips": [
@@ -74,15 +84,20 @@ Respond in pure JSON without code fences:
     const parsed = JSON.parse(cleaned);
 
     return {
-      reason: parsed.reason || 'Content Guidelines Flag',
-      explanation:
+      reason: sanitizeModerationText(parsed.reason || 'Content Guidelines Flag'),
+      explanation: sanitizeModerationText(
         parsed.explanation ||
-        'Google Omni Video Engine flagged potential sensitive terms or trademark references in your prompt.',
-      flaggedElements: Array.isArray(parsed.flaggedElements) ? parsed.flaggedElements : [],
+          "Lazan's video engine flagged potential sensitive terms or trademark references in your prompt."
+      ),
+      flaggedElements: Array.isArray(parsed.flaggedElements)
+        ? parsed.flaggedElements.map(sanitizeModerationText)
+        : [],
       originalText: trimmed,
-      suggestedPrompt: parsed.suggestedPrompt || cleanPromptHeuristic(trimmed, style),
+      suggestedPrompt: sanitizeModerationText(
+        parsed.suggestedPrompt || cleanPromptHeuristic(trimmed, style)
+      ),
       educationalTips: Array.isArray(parsed.educationalTips) && parsed.educationalTips.length > 0
-        ? parsed.educationalTips
+        ? parsed.educationalTips.map(sanitizeModerationText)
         : [
             'Use generic descriptions instead of real brand names or copyrighted characters.',
             'Describe actions through cinematic camera angles rather than intense combat/weapons.',
@@ -94,7 +109,7 @@ Respond in pure JSON without code fences:
     return {
       reason: 'Prohibited Content Guidelines',
       explanation:
-        'Google Omni flagged certain phrases in your prompt as sensitive or restricted under video generation safety guidelines.',
+        "Lazan's video engine flagged certain phrases in your prompt as sensitive or restricted under video generation safety guidelines.",
       flaggedElements: ['Sensitive phrasing or restricted references'],
       originalText: trimmed,
       suggestedPrompt: cleanPromptHeuristic(trimmed, style),
