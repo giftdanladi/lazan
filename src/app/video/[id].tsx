@@ -35,7 +35,7 @@ import {
 export default function VideoResultScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { getVideoById, deleteVideo, updateDraft, draft } = useApp();
+  const { user, getVideoById, deleteVideo, updateDraft, draft } = useApp();
 
   const video = id ? getVideoById(id) : undefined;
   const videoUri =
@@ -165,6 +165,18 @@ export default function VideoResultScreen() {
     );
   }
 
+  const promptAccountCreation = () => {
+    Alert.alert(
+      'Create a Free Account',
+      'Sign up to generate AI videos and get 10 free welcome credits for your first video.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Log In', onPress: () => router.push('/auth/login') },
+        { text: 'Sign Up', onPress: () => router.push('/auth/signup') },
+      ]
+    );
+  };
+
   const handlePlayToggle = () => {
     if (isPlaying) {
       player.pause();
@@ -191,17 +203,27 @@ export default function VideoResultScreen() {
   };
 
   const handleGenerateNextScene = (scene: any) => {
+    if (user.isGuest) {
+      promptAccountCreation();
+      return;
+    }
+
     player.pause();
     updateDraft({
       prompt: scene.visualDescription || scene.title,
       customScript: scene.narrationSnippet || '',
       mode: scene.narrationSnippet ? 'script' : 'prompt',
-      durationId: '10s',
+      durationId: video?.durationSeconds ? `${video.durationSeconds}s` : draft.durationId,
     });
     router.push('/generation');
   };
 
   const handleGenerateNextScriptPart = () => {
+    if (user.isGuest) {
+      promptAccountCreation();
+      return;
+    }
+
     player.pause();
     if (!video?.scriptContinuation) return;
 
@@ -219,7 +241,7 @@ export default function VideoResultScreen() {
       aspectRatio: video.aspectRatio || draft.aspectRatio,
       assets: video.brandAssets || draft.assets,
       watermarkLogo: video.watermarkLogo !== undefined ? video.watermarkLogo : draft.watermarkLogo,
-      durationId: '10s',
+      durationId: video?.durationSeconds ? `${video.durationSeconds}s` : draft.durationId,
     });
 
     router.push('/generation');
@@ -478,7 +500,9 @@ export default function VideoResultScreen() {
             <View style={styles.playerTopBar}>
               <View style={styles.topBarLeft}>
                 <View style={styles.hdBadge}>
-                  <Text style={styles.hdBadgeText}>{video.resolution}</Text>
+                  <Text style={styles.hdBadgeText}>
+                    {video.resolution}
+                  </Text>
                 </View>
 
                 <View style={styles.ratioBadge}>

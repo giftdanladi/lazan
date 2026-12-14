@@ -37,6 +37,18 @@ export default function PricingScreen() {
   const [isLoadingOfferings, setIsLoadingOfferings] = useState<boolean>(true);
   const [isRestoring, setIsRestoring] = useState<boolean>(false);
 
+  const promptAccountCreation = () => {
+    Alert.alert(
+      'Create a Free Account',
+      'Create an account or log in before purchasing a plan.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Log In', onPress: () => router.push('/auth/login') },
+        { text: 'Sign Up', onPress: () => router.push('/auth/signup') },
+      ]
+    );
+  };
+
   useEffect(() => {
     let isMounted = true;
     getOfferings().then((offerings) => {
@@ -79,6 +91,11 @@ export default function PricingScreen() {
   };
 
   const handleSelectPlan = async (planId: PlanTier) => {
+    if (user.isGuest) {
+      promptAccountCreation();
+      return;
+    }
+
     const matchingPkg = getMatchingPackage(planId);
     if (matchingPkg) {
       await handlePurchaseRcPackage(matchingPkg);
@@ -95,6 +112,11 @@ export default function PricingScreen() {
   };
 
   const handleLaunchPaywall = async () => {
+    if (user.isGuest) {
+      promptAccountCreation();
+      return;
+    }
+
     const success = await presentProPaywall();
     if (success) {
       Alert.alert(
@@ -106,10 +128,20 @@ export default function PricingScreen() {
   };
 
   const handleLaunchCustomerCenter = async () => {
+    if (user.isGuest) {
+      promptAccountCreation();
+      return;
+    }
+
     await presentCustomerCenterModal();
   };
 
   const handleRestore = async () => {
+    if (user.isGuest) {
+      promptAccountCreation();
+      return;
+    }
+
     setIsRestoring(true);
     const result = await restoreUserPurchases();
     setIsRestoring(false);

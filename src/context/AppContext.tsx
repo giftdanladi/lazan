@@ -64,8 +64,8 @@ export const INITIAL_USER: UserProfile = {
   email: '',
   avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
   plan: 'Basic',
-  creditsRemaining: 40,
-  totalCredits: 40,
+  creditsRemaining: 10,
+  totalCredits: 10,
   role: 'AI Filmmaker',
 };
 
@@ -74,8 +74,8 @@ export const GUEST_USER: UserProfile = {
   email: 'guest@lazan.ai',
   avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
   plan: 'Basic',
-  creditsRemaining: 40,
-  totalCredits: 40,
+  creditsRemaining: 0,
+  totalCredits: 0,
   role: 'Creator',
   isGuest: true,
 };
@@ -383,9 +383,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
               avatar:
                 fbUser.photoURL ||
                 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-              plan: 'Pro',
-              creditsRemaining: 150,
-              totalCredits: 200,
+              plan: 'Basic',
+              creditsRemaining: 10,
+              totalCredits: 10,
               role: 'Content Creator',
             };
             await AsyncStorage.setItem(userKey, JSON.stringify(profile));
@@ -492,9 +492,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           avatar:
             fbUser.photoURL ||
             'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-          plan: 'Pro',
-          creditsRemaining: 150,
-          totalCredits: 200,
+          plan: 'Basic',
+          creditsRemaining: 10,
+          totalCredits: 10,
           role: 'Content Creator',
         };
       }
@@ -535,8 +535,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         email: trimmedEmail,
         avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&auto=format&fit=crop&q=80',
         plan: 'Basic',
-        creditsRemaining: 100, // Welcome Creator Bonus!
-        totalCredits: 100,
+        creditsRemaining: 10,
+        totalCredits: 10,
         role: role || 'Digital Creator',
       };
 
@@ -651,7 +651,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const calculateCost = (durationId?: string): number => {
     const targetDurationId = durationId || draft.durationId;
     const option = DURATION_OPTIONS.find((d) => d.id === targetDurationId);
-    return option ? option.creditCost : 25;
+    if (!option) return 25;
+    return option.creditCost;
   };
 
   const canPlanAccessDuration = (durationId: string): boolean => {
@@ -673,7 +674,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const startGeneration = async (shouldSimulateError: boolean = false): Promise<string> => {
-    const cost = calculateCost();
+    if (user.isGuest) {
+      const error = 'Please sign up to generate videos.';
+      setGenerationState((prev) => ({
+        ...prev,
+        isGenerating: false,
+        error,
+      }));
+      throw new Error(error);
+    }
+
+    const cost = calculateCost(draft.durationId);
 
     if (user.creditsRemaining < cost) {
       setGenerationState((prev) => ({
@@ -787,7 +798,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       style: selectedStyle,
       aspectRatio: draft.aspectRatio,
       durationSeconds,
-      resolution: user.plan === 'Basic' ? '720p' : '1080p',
+      resolution: '720p',
       mood: draft.mood,
       cameraStyle: draft.cameraStyle,
       assets: draft.assets,
@@ -1021,7 +1032,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       language: languageObj ? languageObj.name : 'English',
       aspectRatio: draft.aspectRatio,
       camera: draft.cameraStyle,
-      resolution: user.plan === 'Basic' ? '720p HD' : '1080p FHD',
+      resolution: '720p HD',
       fileSize: `${Math.round(durationSeconds * 0.55 * 10) / 10} MB`,
       creditsUsed: cost,
       scriptContinuation: finalContinuation,
@@ -1081,6 +1092,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const purchaseCredits = (packageId: string): boolean => {
+    if (user.isGuest) return false;
+
     const pack = CREDIT_PACKAGES.find((p) => p.id === packageId);
     if (!pack) return false;
 
@@ -1098,6 +1111,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const upgradePlan = (planId: PlanTier) => {
+    if (user.isGuest) return;
+
     const plan = SUBSCRIPTION_PLANS.find((p) => p.id === planId);
     if (!plan) return;
 
@@ -1120,6 +1135,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const presentProPaywall = async (): Promise<boolean> => {
+    if (user.isGuest) return false;
+
     await presentPaywall();
     const info = await getCustomerInfo();
     const isPro = hasProEntitlement(info);
@@ -1136,10 +1153,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const presentCustomerCenterModal = async (): Promise<boolean> => {
+    if (user.isGuest) return false;
+
     return await presentCustomerCenter();
   };
 
   const restoreUserPurchases = async (): Promise<boolean> => {
+    if (user.isGuest) return false;
+
     const res = await restorePurchases();
     if (res.isPro) {
       setIsProMember(true);

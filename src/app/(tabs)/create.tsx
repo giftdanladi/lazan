@@ -153,7 +153,24 @@ export default function CreateScreen() {
       ? segmentCustomScript(draft.customScript.trim())
       : null;
 
+  const promptAccountCreation = () => {
+    Alert.alert(
+      'Create a Free Account',
+      'Sign up to generate AI videos and get 10 free welcome credits for your first video.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Log In', onPress: () => router.push('/auth/login') },
+        { text: 'Sign Up', onPress: () => router.push('/auth/signup') },
+      ]
+    );
+  };
+
   const handleGenerate = () => {
+    if (user.isGuest) {
+      promptAccountCreation();
+      return;
+    }
+
     if (draft.mode === 'script') {
       if (!draft.customScript || !draft.customScript.trim()) {
         Alert.alert(
@@ -820,7 +837,9 @@ export default function CreateScreen() {
                       color="#FFFFFF"
                     />
                     <Text style={styles.generateActionText} numberOfLines={1}>
-                      {!hasEnoughCredits
+                      {user.isGuest
+                        ? 'Create Account to Generate'
+                        : !hasEnoughCredits
                         ? 'Get Credits'
                         : scriptContinuationPreview && scriptContinuationPreview.totalParts > 1
                         ? `Generate First Video (${scriptContinuationPreview.totalParts} Parts)`

@@ -30,6 +30,19 @@ export default function BuyCreditsScreen() {
   const selectedPack = CREDIT_PACKAGES.find((p) => p.id === selectedPackId) || CREDIT_PACKAGES[1];
 
   const handlePurchase = async () => {
+    if (user.isGuest) {
+      Alert.alert(
+        'Create a Free Account',
+        'Sign up to generate AI videos and get 10 free welcome credits for your first video.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Log In', onPress: () => router.push('/auth/login') },
+          { text: 'Sign Up', onPress: () => router.push('/auth/signup') },
+        ]
+      );
+      return;
+    }
+
     setIsProcessing(true);
 
     try {

@@ -85,7 +85,7 @@ export interface VideoGenerationParams {
   style?: string;
   aspectRatio?: '16:9' | '9:16' | '1:1' | string;
   durationSeconds?: number;
-  resolution?: '720p' | '1080p' | '4k';
+  resolution?: '360p' | '720p' | '1080p' | '4k';
   mood?: string;
   cameraStyle?: string;
   mockDiffusion?: boolean;
@@ -354,6 +354,9 @@ MANDATORY INTEGRATION INSTRUCTIONS FOR THE SCENES:
             input: inputStr,
             response_format: {
               type: 'video',
+              resolution: '720p',
+              aspect_ratio: aspectRatio === '9:16' ? '9:16' : '16:9',
+              duration: `${durationSeconds}s`,
             },
           });
         } catch (err: any) {
