@@ -9,6 +9,7 @@ import {
   generateSequentialScenes,
   getFriendlyGenerationError,
 } from '@/services/videoGeneration';
+import { mergeVideoParts } from '@/services/videoMerger';
 import {
   segmentCustomScript,
   advanceScriptContinuation,
@@ -159,6 +160,7 @@ interface AppContextType {
   resetGenerationState: () => void;
   getVideoById: (id: string) => VideoItem | undefined;
   deleteVideo: (id: string) => void;
+  mergeSeriesIntoFullVideo: (scriptId: string) => Promise<string>;
   purchaseCredits: (packageId: string) => boolean;
   upgradePlan: (planId: PlanTier) => void;
   updateUserProfile: (updates: Partial<UserProfile>) => void;
@@ -1105,6 +1107,77 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   };
 
+  const mergeSeriesIntoFullVideo = async (scriptId: string): Promise<string> => {
+    const seriesVideos = videos
+      .filter(
+        (video) =>
+          video.status === 'completed' &&
+          Boolean(video.videoUrl) &&
+          video.scriptContinuation?.scriptId === scriptId
+      )
+      .sort(
+        (a, b) =>
+          (a.scriptContinuation?.currentPartNumber || 0) -
+          (b.scriptContinuation?.currentPartNumber || 0)
+      );
+
+    if (seriesVideos.length < 2) {
+      throw new Error('At least two completed video parts are required.');
+    }
+
+    const mergeResult = await mergeVideoParts(
+      seriesVideos.map((video) => video.videoUrl as string)
+    );
+    if (!mergeResult.success || !mergeResult.uri) {
+      throw new Error(mergeResult.error || 'Unable to merge video parts.');
+    }
+
+    const firstVideo = seriesVideos[0];
+    const combinedDurationSeconds =
+      mergeResult.durationSeconds ??
+      seriesVideos.reduce((total, video) => total + video.durationSeconds, 0);
+    const mergedVideoId = `vid-${Date.now()}-merged`;
+    const mergedVideo: VideoItem = {
+      id: mergedVideoId,
+      title: `${firstVideo.title} (Full Film)`,
+      prompt: firstVideo.prompt,
+      duration: `${combinedDurationSeconds}s`,
+      durationSeconds: combinedDurationSeconds,
+      date: 'Just now',
+      createdAt: Date.now(),
+      status: 'completed',
+      thumbnailUrl: firstVideo.thumbnailUrl,
+      videoUrl: mergeResult.uri,
+      style: firstVideo.style,
+      styleId: firstVideo.styleId,
+      voice: firstVideo.voice,
+      language: firstVideo.language,
+      aspectRatio: firstVideo.aspectRatio,
+      camera: firstVideo.camera,
+      resolution: firstVideo.resolution,
+      fileSize: `${Math.round(combinedDurationSeconds * 0.55 * 10) / 10} MB`,
+      creditsUsed: 0,
+      synopsis: firstVideo.synopsis,
+      narrationScript: seriesVideos
+        .map((video) => video.narrationScript)
+        .filter(Boolean)
+        .join('\n\n'),
+      brandAssets: firstVideo.brandAssets,
+      watermarkLogo: firstVideo.watermarkLogo,
+      scenes: seriesVideos
+        .flatMap((video) => video.scenes || [])
+        .map((scene, index) => ({ ...scene, sceneNumber: index + 1 })),
+    };
+
+    setVideos((prev) => {
+      const updatedVideos = [mergedVideo, ...prev];
+      persistVideos(updatedVideos);
+      return updatedVideos;
+    });
+
+    return mergedVideoId;
+  };
+
   const purchaseCredits = (packageId: string): boolean => {
     if (user.isGuest) return false;
 
@@ -1254,6 +1327,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         resetGenerationState,
         getVideoById,
         deleteVideo,
+        mergeSeriesIntoFullVideo,
         purchaseCredits,
         upgradePlan,
         updateUserProfile,

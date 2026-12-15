@@ -1,0 +1,6 @@
+{
+  "name": "lazan-video-merger",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js"
+}

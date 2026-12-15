@@ -11,6 +11,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Platform,
   Pressable,
@@ -35,7 +36,14 @@ import {
 export default function VideoResultScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, getVideoById, deleteVideo, updateDraft, draft } = useApp();
+  const {
+    user,
+    getVideoById,
+    deleteVideo,
+    updateDraft,
+    mergeSeriesIntoFullVideo,
+    draft,
+  } = useApp();
 
   const video = id ? getVideoById(id) : undefined;
   const videoUri =
@@ -59,6 +67,7 @@ export default function VideoResultScreen() {
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [isMerging, setIsMerging] = useState(false);
   const [playbackSeconds, setPlaybackSeconds] = useState(0);
   const [durationSeconds, setDurationSeconds] = useState(targetDuration);
   const [isSaved, setIsSaved] = useState(true);
@@ -245,6 +254,23 @@ export default function VideoResultScreen() {
     });
 
     router.push('/generation');
+  };
+
+  const handleMergeSeries = async () => {
+    if (!video?.scriptContinuation) return;
+
+    setIsMerging(true);
+    try {
+      const mergedVideoId = await mergeSeriesIntoFullVideo(
+        video.scriptContinuation.scriptId
+      );
+      router.replace(`/video/${mergedVideoId}`);
+    } catch (error) {
+      console.warn('[VideoResult] Unable to merge script parts:', error);
+      Alert.alert('Unable to Merge Videos', 'Please try again in a moment.');
+    } finally {
+      setIsMerging(false);
+    }
   };
 
   const handleMuteToggle = () => {
@@ -948,6 +974,33 @@ export default function VideoResultScreen() {
                     All {video.scriptContinuation.totalParts} sequential videos for this custom script have been created.
                   </Text>
                 </View>
+              )}
+
+              {video.scriptContinuation.parts.filter((part) => part.videoId).length >= 2 && (
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  disabled={isMerging}
+                  onPress={handleMergeSeries}
+                  style={styles.mergeSeriesBtn}>
+                  <LinearGradient
+                    colors={['#10B981', '#059669']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.mergeSeriesGradient}>
+                    {isMerging ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Ionicons name="film-outline" size={18} color="#FFFFFF" />
+                    )}
+                    <Text style={styles.mergeSeriesText}>
+                      {isMerging
+                        ? 'Merging Parts into 1 Full MP4...'
+                        : `Merge ${
+                            video.scriptContinuation.parts.filter((part) => part.videoId).length
+                          } Parts into 1 Full Video (Free)`}
+                    </Text>
+                  </LinearGradient>
+                </TouchableOpacity>
               )}
 
               {/* Series Episodes Navigation Bar */}
@@ -1871,6 +1924,25 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.8)',
     fontSize: 10,
     fontWeight: '500',
+  },
+  mergeSeriesBtn: {
+    marginTop: 12,
+    borderRadius: BorderRadius.lg,
+    overflow: 'hidden',
+  },
+  mergeSeriesGradient: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+  },
+  mergeSeriesText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+    textAlign: 'center',
   },
   continuationCompletedBody: {
     alignItems: 'center',

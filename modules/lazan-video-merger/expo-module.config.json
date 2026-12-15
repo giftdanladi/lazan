@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["LazanVideoMergerModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.lazanvideomerger.LazanVideoMergerModule"]
+  }
+}
