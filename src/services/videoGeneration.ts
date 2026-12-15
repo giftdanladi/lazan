@@ -89,6 +89,83 @@ export function getGenAIClient(): GoogleGenAI {
   return aiClient;
 }
 
+export interface EnhanceVideoPromptOptions {
+  style: string;
+  mood: string;
+  cameraStyle: string;
+  aspectRatio: string;
+}
+
+function cleanEnhancedPrompt(text: string): string {
+  const cleaned = text
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/^(enhanced prompt|rewritten prompt)\s*:?\s*/i, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([,.!?])/g, '$1')
+    .trim();
+
+  if (cleaned.length <= 460) return cleaned;
+
+  const truncated = cleaned.slice(0, 460);
+  const lastWhitespace = truncated.lastIndexOf(' ');
+  return (lastWhitespace > 0 ? truncated.slice(0, lastWhitespace) : truncated).trim();
+}
+
+function createOfflinePromptFallback(
+  rawPrompt: string,
+  options: EnhanceVideoPromptOptions
+): string {
+  const cleanRawPrompt = rawPrompt
+    .replace(/\b(nike|adidas|apple|google|coca-cola|pepsi|gucci|louis vuitton)\b/gi, 'premium brand')
+    .replace(/[^\w\s,.-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const fallback = `${options.style} scene with ${cleanRawPrompt}. ${options.mood} atmosphere, cinematic ${options.cameraStyle.toLowerCase()}, expressive lighting, and intentional subject movement.`;
+  return cleanEnhancedPrompt(fallback);
+}
+
+export async function enhanceVideoPrompt(
+  rawPrompt: string,
+  options: EnhanceVideoPromptOptions
+): Promise<string> {
+  const trimmedPrompt = rawPrompt.trim();
+  if (!trimmedPrompt) {
+    return createOfflinePromptFallback(
+      'A striking subject in a cinematic environment',
+      options
+    );
+  }
+
+  try {
+    const ai = getGenAIClient();
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.8-flash',
+      contents: `Rewrite this video idea as one cohesive, vivid, visual-first prompt under 460 characters.
+
+User idea:
+"${trimmedPrompt}"
+
+Selected style: ${options.style}
+Mood: ${options.mood}
+Camera motion: ${options.cameraStyle}
+Aspect ratio: ${options.aspectRatio}
+
+Requirements:
+- Incorporate subject action, cinematic lighting, atmosphere, and camera motion.
+- Use the selected style and mood naturally.
+- Return only the rewritten prompt with no labels, quotes, bullets, or appended suffixes.
+- Avoid real brand trademarks, copyrighted character names, and awkward repetition.
+- Keep it concise and ready to use directly in a video generator.`,
+    });
+
+    const enhanced = cleanEnhancedPrompt(response.text || '');
+    return enhanced || createOfflinePromptFallback(trimmedPrompt, options);
+  } catch (err) {
+    console.warn('[VideoGeneration] Prompt enhancement fallback:', err);
+    return createOfflinePromptFallback(trimmedPrompt, options);
+  }
+}
+
 /**
  * Loads image binary from local URI or web data URL into base64 for multimodal vision analysis.
  */

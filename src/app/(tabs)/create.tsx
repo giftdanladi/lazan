@@ -12,10 +12,11 @@ import { DURATION_OPTIONS } from '@/data/plans';
 import { VIDEO_STYLES } from '@/data/styles';
 import { VOICE_LANGUAGES, VOICE_STYLES, VoiceGender } from '@/data/voices';
 import { segmentCustomScript } from '@/services/scriptSegmentation';
+import { enhanceVideoPrompt } from '@/services/videoGeneration';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -59,7 +60,6 @@ export default function CreateScreen() {
     user,
     draft,
     updateDraft,
-    improveDraftPrompt,
     calculateCost,
     canPlanAccessDuration,
   } = useApp();
@@ -70,6 +70,14 @@ export default function CreateScreen() {
   const [showProModal, setShowProModal] = useState(false);
   const [showGuidelinesModal, setShowGuidelinesModal] = useState(false);
   const [isCustomizing, setIsCustomizing] = useState(() => (draft.assets && draft.assets.length > 0) || false);
+  const [promptText, setPromptText] = useState(draft.prompt);
+  const [scriptText, setScriptText] = useState(draft.customScript || '');
+  const [enhancedProposal, setEnhancedProposal] = useState<{
+    original: string;
+    enhanced: string;
+  } | null>(null);
+  const promptDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scriptDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const selectedStyle = VIDEO_STYLES.find((s) => s.id === draft.styleId) || VIDEO_STYLES[0];
   const selectedDuration = DURATION_OPTIONS.find((d) => d.id === draft.durationId) || DURATION_OPTIONS[1];
@@ -84,15 +92,57 @@ export default function CreateScreen() {
   const tabbarHeight = 74;
   const bottomBarBottom = tabbarBottom + tabbarHeight + 10;
 
-  const handleImproveIdea = () => {
+  useEffect(() => {
+    setPromptText(draft.prompt);
+  }, [draft.prompt]);
+
+  useEffect(() => {
+    setScriptText(draft.customScript || '');
+  }, [draft.customScript]);
+
+  useEffect(() => {
+    return () => {
+      if (promptDebounceRef.current) clearTimeout(promptDebounceRef.current);
+      if (scriptDebounceRef.current) clearTimeout(scriptDebounceRef.current);
+    };
+  }, []);
+
+  const flushPromptDraft = () => {
+    if (promptDebounceRef.current) {
+      clearTimeout(promptDebounceRef.current);
+      promptDebounceRef.current = null;
+    }
+    updateDraft({ prompt: promptText });
+  };
+
+  const flushScriptDraft = () => {
+    if (scriptDebounceRef.current) {
+      clearTimeout(scriptDebounceRef.current);
+      scriptDebounceRef.current = null;
+    }
+    updateDraft({ customScript: scriptText });
+  };
+
+  const handleImproveIdea = async () => {
+    flushPromptDraft();
     setIsImproving(true);
-    improveDraftPrompt();
-    setTimeout(() => {
+    const original = promptText;
+    try {
+      const enhanced = await enhanceVideoPrompt(original, {
+        style: selectedStyle.name,
+        mood: draft.mood,
+        cameraStyle: draft.cameraStyle,
+        aspectRatio: draft.aspectRatio,
+      });
+      setEnhancedProposal({ original, enhanced });
+    } finally {
       setIsImproving(false);
-    }, 450);
+    }
   };
 
   const handleSelectSamplePrompt = (sample: string) => {
+    if (promptDebounceRef.current) clearTimeout(promptDebounceRef.current);
+    setPromptText(sample);
     updateDraft({ prompt: sample });
   };
 
@@ -130,6 +180,8 @@ export default function CreateScreen() {
           const text = event.target?.result as string;
           if (text) {
             const seg = segmentCustomScript(text.trim(), selectedDuration.seconds);
+            if (scriptDebounceRef.current) clearTimeout(scriptDebounceRef.current);
+            setScriptText(text.trim());
             updateDraft({ customScript: text.trim(), scriptContinuation: seg });
             Alert.alert(
               'Script Loaded ✨',
@@ -148,10 +200,13 @@ export default function CreateScreen() {
     }
   };
 
-  const scriptContinuationPreview =
-    draft.mode === 'script' && draft.customScript?.trim()
-      ? segmentCustomScript(draft.customScript.trim(), selectedDuration.seconds)
-      : null;
+  const scriptContinuationPreview = useMemo(
+    () =>
+      draft.mode === 'script' && scriptText.trim()
+        ? segmentCustomScript(scriptText.trim(), selectedDuration.seconds)
+        : null,
+    [draft.mode, scriptText, selectedDuration.seconds]
+  );
 
   const promptAccountCreation = () => {
     Alert.alert(
@@ -166,13 +221,19 @@ export default function CreateScreen() {
   };
 
   const handleGenerate = () => {
+    if (draft.mode === 'script') {
+      flushScriptDraft();
+    } else {
+      flushPromptDraft();
+    }
+
     if (user.isGuest) {
       promptAccountCreation();
       return;
     }
 
     if (draft.mode === 'script') {
-      if (!draft.customScript || !draft.customScript.trim()) {
+      if (!scriptText.trim()) {
         Alert.alert(
           'Please enter your script',
           'Paste or upload your custom script or screenplay to generate your video.'
@@ -182,7 +243,7 @@ export default function CreateScreen() {
 
       // Initialize episodic continuation if script has multiple parts
       const continuation = segmentCustomScript(
-        draft.customScript.trim(),
+        scriptText.trim(),
         selectedDuration.seconds
       );
       updateDraft({ scriptContinuation: continuation });
@@ -197,7 +258,7 @@ export default function CreateScreen() {
         }
       }
     } else {
-      if (!draft.prompt.trim()) {
+      if (!promptText.trim()) {
         Alert.alert('Please describe your video', 'Type a prompt or tap one of our suggested ideas to get started.');
         return;
       }
@@ -305,19 +366,28 @@ export default function CreateScreen() {
           {draft.mode === 'prompt' ? (
             <View style={styles.canvasCard}>
               <TextInput
-                style={styles.promptInput}
+                style={[styles.promptInput, { minHeight: 96, maxHeight: 180 }]}
                 multiline
-                numberOfLines={4}
+                scrollEnabled
+                textAlignVertical="top"
                 maxLength={500}
                 placeholder="Describe your video in detail... e.g. A cinematic scene of a young African entrepreneur walking through Manchester at sunset, golden hour light..."
                 placeholderTextColor="#64748B"
-                value={draft.prompt}
-                onChangeText={(text) => updateDraft({ prompt: text })}
+                value={promptText}
+                onChangeText={(text) => {
+                  setPromptText(text);
+                  if (promptDebounceRef.current) clearTimeout(promptDebounceRef.current);
+                  promptDebounceRef.current = setTimeout(() => {
+                    updateDraft({ prompt: text });
+                    promptDebounceRef.current = null;
+                  }, 250);
+                }}
+                onBlur={flushPromptDraft}
               />
 
               {/* Bottom Bar inside the Canvas */}
               <View style={styles.canvasFooter}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={styles.canvasFooterLeft}>
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={handleImproveIdea}
@@ -338,20 +408,33 @@ export default function CreateScreen() {
                   </TouchableOpacity>
                 </View>
 
-                <Text style={styles.characterCount}>
-                  {draft.prompt.length}/500
-                </Text>
+                <View style={styles.footerActions}>
+                  {promptText ? (
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        if (promptDebounceRef.current) clearTimeout(promptDebounceRef.current);
+                        setPromptText('');
+                        updateDraft({ prompt: '' });
+                      }}
+                      style={styles.clearScriptBtn}>
+                      <Ionicons name="close-circle-outline" size={13} color="#94A3B8" />
+                      <Text style={styles.clearScriptText}>Clear</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  <Text style={styles.characterCount}>{promptText.length}/500</Text>
+                </View>
               </View>
             </View>
           ) : (
             <>
               <View style={styles.canvasCard}>
                 <View style={styles.scriptCanvasHeader}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={styles.scriptCanvasHeaderTitleContainer}>
                     <Ionicons name="document-text" size={14} color="#C084FC" />
                     <Text style={styles.scriptCanvasHeaderTitle}>SCREENPLAY / SCRIPT</Text>
                   </View>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={styles.scriptCanvasHeaderActions}>
                     <TouchableOpacity
                       activeOpacity={0.8}
                       onPress={() => setShowGuidelinesModal(true)}
@@ -370,19 +453,23 @@ export default function CreateScreen() {
                 </View>
 
                 <TextInput
-                  style={[styles.promptInput, { minHeight: 120 }]}
+                  style={[styles.promptInput, { minHeight: 120, maxHeight: 220 }]}
                   multiline
-                  numberOfLines={6}
+                  scrollEnabled
+                  textAlignVertical="top"
                   maxLength={4000}
                   placeholder="Paste or upload your screenplay, voiceover narration, or scene script here...&#10;&#10;e.g. Scene 1: In the heart of the savannah, dawn awakens ancient rhythms...&#10;&#10;Scene 2: A young creator charts a new destiny with light and code..."
                   placeholderTextColor="#64748B"
-                  value={draft.customScript || ''}
+                  value={scriptText}
                   onChangeText={(text) => {
-                    const seg = text.trim()
-                      ? segmentCustomScript(text.trim(), selectedDuration.seconds)
-                      : undefined;
-                    updateDraft({ customScript: text, scriptContinuation: seg });
+                    setScriptText(text);
+                    if (scriptDebounceRef.current) clearTimeout(scriptDebounceRef.current);
+                    scriptDebounceRef.current = setTimeout(() => {
+                      updateDraft({ customScript: text });
+                      scriptDebounceRef.current = null;
+                    }, 250);
                   }}
+                  onBlur={flushScriptDraft}
                 />
 
                 {/* Footer with Word Count & Character Count */}
@@ -390,14 +477,18 @@ export default function CreateScreen() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Ionicons name="document-text-outline" size={13} color="#A855F7" />
                     <Text style={styles.magicEnhanceText}>
-                      {(draft.customScript || '').trim().split(/\s+/).filter(Boolean).length} words
+                      {scriptText.trim().split(/\s+/).filter(Boolean).length} words
                     </Text>
                   </View>
 
-                  {draft.customScript ? (
+                  {scriptText ? (
                     <TouchableOpacity
                       activeOpacity={0.7}
-                      onPress={() => updateDraft({ customScript: '', scriptContinuation: undefined })}
+                      onPress={() => {
+                        if (scriptDebounceRef.current) clearTimeout(scriptDebounceRef.current);
+                        setScriptText('');
+                        updateDraft({ customScript: '', scriptContinuation: undefined });
+                      }}
                       style={styles.clearScriptBtn}>
                       <Ionicons name="close-circle-outline" size={13} color="#94A3B8" />
                       <Text style={styles.clearScriptText}>Clear</Text>
@@ -405,7 +496,7 @@ export default function CreateScreen() {
                   ) : null}
 
                   <Text style={styles.characterCount}>
-                    {(draft.customScript || '').length}/4000
+                    {scriptText.length}/4000
                   </Text>
                 </View>
               </View>
@@ -939,6 +1030,94 @@ export default function CreateScreen() {
           </Pressable>
         </Modal>
 
+        {/* ENHANCED IDEA CONFIRMATION MODAL */}
+        <Modal
+          visible={enhancedProposal !== null}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setEnhancedProposal(null)}>
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setEnhancedProposal(null)}>
+            <Pressable
+              style={styles.enhancedProposalCard}
+              onPress={(e) => e.stopPropagation()}>
+              <View style={styles.modalHeader}>
+                <View style={styles.enhancedProposalHeader}>
+                  <View style={styles.enhancedProposalIcon}>
+                    <Ionicons name="sparkles" size={20} color="#C4B5FD" />
+                  </View>
+                  <Text style={styles.modalTitle}>Enhanced Idea Ready</Text>
+                </View>
+                <TouchableOpacity onPress={() => setEnhancedProposal(null)}>
+                  <Ionicons name="close" size={20} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                style={styles.enhancedProposalScroll}>
+                <Text style={styles.enhancedProposalLabel}>YOUR ORIGINAL</Text>
+                <View style={styles.enhancedProposalTextBox}>
+                  <Text style={styles.enhancedProposalText}>
+                    {enhancedProposal?.original}
+                  </Text>
+                </View>
+
+                <Text style={[styles.enhancedProposalLabel, styles.enhancedProposalLabelAccent]}>
+                  ENHANCED PROMPT
+                </Text>
+                <View
+                  style={[
+                    styles.enhancedProposalTextBox,
+                    styles.enhancedProposalTextBoxAccent,
+                  ]}>
+                  <Text style={styles.enhancedProposalText}>
+                    {enhancedProposal?.enhanced}
+                  </Text>
+                </View>
+              </ScrollView>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  if (!enhancedProposal) return;
+                  if (promptDebounceRef.current) clearTimeout(promptDebounceRef.current);
+                  setPromptText(enhancedProposal.enhanced);
+                  updateDraft({ prompt: enhancedProposal.enhanced });
+                  setEnhancedProposal(null);
+                }}
+                style={styles.enhancedPrimaryAction}>
+                <LinearGradient
+                  colors={['#6366F1', '#8B5CF6', '#A855F7']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.enhancedPrimaryGradient}>
+                  <Ionicons name="sparkles" size={16} color="#FFFFFF" />
+                  <Text style={styles.enhancedPrimaryText}>Use Enhanced Prompt</Text>
+                </LinearGradient>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                disabled={isImproving}
+                onPress={handleImproveIdea}
+                style={styles.enhancedSecondaryAction}>
+                <Text style={styles.enhancedSecondaryText}>
+                  {isImproving ? 'Creating Another...' : 'Try Another'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => setEnhancedProposal(null)}
+                style={styles.enhancedKeepOriginalAction}>
+                <Text style={styles.enhancedKeepOriginalText}>Keep Original</Text>
+              </TouchableOpacity>
+            </Pressable>
+          </Pressable>
+        </Modal>
+
         {/* 1 FREE SCRIPT & NARRATION TRIAL MODAL */}
         <Modal
           visible={showTrialModal}
@@ -1192,10 +1371,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
     borderTopWidth: 1,
     borderTopColor: '#1C2132',
     paddingTop: 12,
     marginTop: 8,
+  },
+  canvasFooterLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    gap: 8,
   },
   magicEnhanceButton: {
     flexDirection: 'row',
@@ -1223,6 +1410,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.full,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
+    flexShrink: 0,
   },
   guidelinesPillText: {
     fontSize: 11,
@@ -1328,10 +1516,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
     paddingBottom: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#1C2132',
     marginBottom: 6,
+  },
+  scriptCanvasHeaderTitleContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 1,
+    gap: 6,
+  },
+  scriptCanvasHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+    gap: 6,
   },
   scriptCanvasHeaderTitle: {
     fontSize: 11,
@@ -1349,6 +1551,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
+    flexShrink: 0,
   },
   uploadScriptBtnText: {
     fontSize: 11,
@@ -1361,6 +1564,11 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 6,
     paddingVertical: 2,
+  },
+  footerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   clearScriptText: {
     fontSize: 11,
@@ -1777,6 +1985,100 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     color: '#FFFFFF',
+  },
+  enhancedProposalCard: {
+    width: '100%',
+    maxWidth: 440,
+    backgroundColor: '#121522',
+    borderRadius: BorderRadius.xxl,
+    borderWidth: 1.5,
+    borderColor: '#28314B',
+    padding: 20,
+    ...Shadows.card,
+  },
+  enhancedProposalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  enhancedProposalIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(139, 92, 246, 0.18)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  enhancedProposalScroll: {
+    maxHeight: 330,
+    marginBottom: 16,
+  },
+  enhancedProposalLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#64748B',
+    letterSpacing: 1,
+    marginBottom: 7,
+  },
+  enhancedProposalLabelAccent: {
+    color: '#C4B5FD',
+    marginTop: 14,
+  },
+  enhancedProposalTextBox: {
+    backgroundColor: '#0D0F18',
+    borderWidth: 1,
+    borderColor: '#20263A',
+    borderRadius: BorderRadius.lg,
+    padding: 12,
+  },
+  enhancedProposalTextBoxAccent: {
+    backgroundColor: 'rgba(139, 92, 246, 0.1)',
+    borderColor: 'rgba(139, 92, 246, 0.38)',
+  },
+  enhancedProposalText: {
+    fontSize: 13,
+    color: '#CBD5E1',
+    lineHeight: 19,
+  },
+  enhancedPrimaryAction: {
+    borderRadius: BorderRadius.lg,
+    overflow: 'hidden',
+  },
+  enhancedPrimaryGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+  },
+  enhancedPrimaryText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  enhancedSecondaryAction: {
+    alignItems: 'center',
+    paddingVertical: 12,
+    marginTop: 8,
+    borderRadius: BorderRadius.lg,
+    backgroundColor: '#161A28',
+    borderWidth: 1,
+    borderColor: '#28314A',
+  },
+  enhancedSecondaryText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#C4B5FD',
+  },
+  enhancedKeepOriginalAction: {
+    alignItems: 'center',
+    paddingVertical: 11,
+    marginTop: 4,
+  },
+  enhancedKeepOriginalText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#94A3B8',
   },
   modalSubheading: {
     fontSize: 10,
