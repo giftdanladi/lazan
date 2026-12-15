@@ -785,7 +785,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       if (draft.scriptContinuation) {
         activeContinuation = draft.scriptContinuation;
       } else {
-        activeContinuation = segmentCustomScript(draft.customScript!.trim());
+        activeContinuation = segmentCustomScript(
+          draft.customScript!.trim(),
+          durationSeconds
+        );
       }
 
       const currentPart = activeContinuation.parts[activeContinuation.currentPartIndex];
@@ -1186,8 +1189,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const acceptRefactorAndProceed = async (refactoredText: string): Promise<string> => {
+    const durationSeconds =
+      DURATION_OPTIONS.find((d) => d.id === draft.durationId)?.seconds || 10;
+
     if (draft.mode === 'script') {
-      const seg = segmentCustomScript(refactoredText);
+      const seg = segmentCustomScript(refactoredText, durationSeconds);
       setDraft((prev) => ({
         ...prev,
         customScript: refactoredText,

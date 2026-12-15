@@ -129,7 +129,7 @@ export default function CreateScreen() {
         reader.onload = (event) => {
           const text = event.target?.result as string;
           if (text) {
-            const seg = segmentCustomScript(text.trim());
+            const seg = segmentCustomScript(text.trim(), selectedDuration.seconds);
             updateDraft({ customScript: text.trim(), scriptContinuation: seg });
             Alert.alert(
               'Script Loaded ✨',
@@ -150,7 +150,7 @@ export default function CreateScreen() {
 
   const scriptContinuationPreview =
     draft.mode === 'script' && draft.customScript?.trim()
-      ? segmentCustomScript(draft.customScript.trim())
+      ? segmentCustomScript(draft.customScript.trim(), selectedDuration.seconds)
       : null;
 
   const promptAccountCreation = () => {
@@ -181,7 +181,10 @@ export default function CreateScreen() {
       }
 
       // Initialize episodic continuation if script has multiple parts
-      const continuation = segmentCustomScript(draft.customScript.trim());
+      const continuation = segmentCustomScript(
+        draft.customScript.trim(),
+        selectedDuration.seconds
+      );
       updateDraft({ scriptContinuation: continuation });
 
       if (user.plan === 'Basic') {
@@ -375,7 +378,9 @@ export default function CreateScreen() {
                   placeholderTextColor="#64748B"
                   value={draft.customScript || ''}
                   onChangeText={(text) => {
-                    const seg = text.trim() ? segmentCustomScript(text.trim()) : undefined;
+                    const seg = text.trim()
+                      ? segmentCustomScript(text.trim(), selectedDuration.seconds)
+                      : undefined;
                     updateDraft({ customScript: text, scriptContinuation: seg });
                   }}
                 />

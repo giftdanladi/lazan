@@ -825,7 +825,8 @@ export default function VideoResultScreen() {
                         </View>
                       ) : null}
 
-                      {scene.sceneNumber > 1 && (
+                      {scene.sceneNumber > 1 &&
+                        Boolean(video?.scriptContinuation && video.scriptContinuation.totalParts > 1) && (
                         <TouchableOpacity
                           activeOpacity={0.8}
                           onPress={() => handleGenerateNextScene(scene)}
@@ -837,11 +838,11 @@ export default function VideoResultScreen() {
                             style={styles.generateSceneGradient}>
                             <Ionicons name="sparkles" size={13} color="#FFFFFF" />
                             <Text style={styles.generateSceneBtnText}>
-                              Generate Scene {scene.sceneNumber} (+10s Shot)
+                              Generate Scene {scene.sceneNumber} (+{video?.durationSeconds || 10}s Shot)
                             </Text>
                           </LinearGradient>
                         </TouchableOpacity>
-                      )}
+                        )}
                     </TouchableOpacity>
                   );
                 })}

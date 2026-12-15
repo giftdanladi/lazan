@@ -335,12 +335,25 @@ export async function generateAIVideo(
 
     // Multimodal Vision Inspection of all attached brand & merchandise assets
     const brandDirectives: string[] = [];
+    const loadedAssetsForOmni: Array<{
+      name: string;
+      type: BrandAsset['type'];
+      data: string;
+      mimeType: string;
+    }> = [];
     if (assets.length > 0) {
       for (let idx = 0; idx < Math.min(assets.length, 3); idx++) {
         const asset = assets[idx];
         try {
           const assetData = await getAssetBase64(asset.uri);
           if (assetData) {
+            loadedAssetsForOmni.push({
+              name: asset.name,
+              type: asset.type,
+              data: assetData.data,
+              mimeType: assetData.mimeType,
+            });
+
             const visionRes = await ai.models.generateContent({
               model: 'gemini-3.8-flash',
               contents: [
@@ -393,8 +406,8 @@ MANDATORY INTEGRATION INSTRUCTIONS FOR THE SCENES:
 4. In your JSON response, each scene's "visualDescription" MUST explicitly describe how the uploaded asset(s) appear and are integrated on screen.`
       : '';
 
-    const diffusionBrandTag = assets.length > 0
-      ? ` Featured brand assets: ${assets.map((a) => `${a.type} "${a.name}"`).join(', ')}. Characters wearing the custom merchandise, hero product placement shots with commercial lighting, and prominent company branding in the scene environment.`
+    const diffusionBrandTag = brandDirectives.length > 0
+      ? ` Featured brand assets: ${brandDirectives.join(' ')}. Characters wearing the custom merchandise, hero product placement shots with commercial lighting, and prominent company branding in the scene environment.`
       : '';
 
     // 1. Kick off Gemini Omni 1.1 Flash Video Generation (Bypassed in Test Mode to preserve Cloud credits)
@@ -413,13 +426,24 @@ MANDATORY INTEGRATION INSTRUCTIONS FOR THE SCENES:
         .replace(/\s+/g, ' ')
         .trim();
 
-      const diffusionInput = `Cinematic ${style} scene: ${sanitizedSubject}. ${ratioTag}, camera: ${cameraStyle}, lighting: ${mood}.${diffusionBrandTag}`;
+      const diffusionPromptText = `Cinematic ${style} scene: ${sanitizedSubject}. ${ratioTag}, camera: ${cameraStyle}, lighting: ${mood}.${diffusionBrandTag}`;
+      const omniInput =
+        loadedAssetsForOmni.length > 0
+          ? [
+              { type: 'text' as const, text: diffusionPromptText },
+              ...loadedAssetsForOmni.map((img) => ({
+                type: 'image' as const,
+                data: img.data,
+                mime_type: img.mimeType,
+              })),
+            ]
+          : diffusionPromptText;
 
-      const attemptDiffusion = async (inputStr: string): Promise<any> => {
+      const attemptDiffusion = async (input: typeof omniInput): Promise<any> => {
         try {
           return await ai.interactions.create({
             model: 'gemini-omni-1.1-flash',
-            input: inputStr,
+            input,
             response_format: {
               type: 'video',
               resolution: '720p',
@@ -442,7 +466,7 @@ MANDATORY INTEGRATION INSTRUCTIONS FOR THE SCENES:
         }
       };
 
-      omniPromise = attemptDiffusion(diffusionInput);
+      omniPromise = attemptDiffusion(omniInput);
     }
 
     // 2. Simultaneously generate custom screenplay & storyboard via Gemini Flash

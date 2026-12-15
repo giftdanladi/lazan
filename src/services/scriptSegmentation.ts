@@ -45,7 +45,10 @@ export function getPartButtonLabel(partNumber: number): string {
  * Intelligently divides a custom script into sequential episodic video parts.
  * Recognizes scene breaks, paragraph boundaries, and sentence narrative arcs.
  */
-export function segmentCustomScript(rawScript: string): ScriptContinuation {
+export function segmentCustomScript(
+  rawScript: string,
+  durationSeconds: number = 10
+): ScriptContinuation {
   const trimmed = (rawScript || '').trim();
   const scriptId = `script_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
@@ -123,8 +126,8 @@ export function segmentCustomScript(rawScript: string): ScriptContinuation {
   if (rawSegments.length < 2) {
     const totalWords = trimmed.split(/\s+/).filter(Boolean).length;
 
-    // Only split if script has substantial length (>= 35 words) and multiple sentences
-    if (totalWords >= 35) {
+    // Continuous prose only splits when it exceeds the duration-aware word threshold.
+    if (totalWords > Math.max(24, Math.round(durationSeconds * 3))) {
       const sentences = trimmed.match(/[^.!?]+[.!?]+(?:\s+|$)|[^.!?]+$/g) || [trimmed];
       if (sentences.length >= 2) {
         const targetWordsPerPart = Math.max(28, Math.min(48, Math.ceil(totalWords / Math.min(4, Math.ceil(totalWords / 32)))));
