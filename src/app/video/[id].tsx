@@ -211,22 +211,6 @@ export default function VideoResultScreen() {
     }
   };
 
-  const handleGenerateNextScene = (scene: any) => {
-    if (user.isGuest) {
-      promptAccountCreation();
-      return;
-    }
-
-    player.pause();
-    updateDraft({
-      prompt: scene.visualDescription || scene.title,
-      customScript: scene.narrationSnippet || '',
-      mode: scene.narrationSnippet ? 'script' : 'prompt',
-      durationId: video?.durationSeconds ? `${video.durationSeconds}s` : draft.durationId,
-    });
-    router.push('/generation');
-  };
-
   const handleGenerateNextScriptPart = () => {
     if (user.isGuest) {
       promptAccountCreation();
@@ -851,24 +835,6 @@ export default function VideoResultScreen() {
                         </View>
                       ) : null}
 
-                      {scene.sceneNumber > 1 &&
-                        Boolean(video?.scriptContinuation && video.scriptContinuation.totalParts > 1) && (
-                        <TouchableOpacity
-                          activeOpacity={0.8}
-                          onPress={() => handleGenerateNextScene(scene)}
-                          style={styles.generateSceneBtn}>
-                          <LinearGradient
-                            colors={['#6366F1', '#8B5CF6']}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={styles.generateSceneGradient}>
-                            <Ionicons name="sparkles" size={13} color="#FFFFFF" />
-                            <Text style={styles.generateSceneBtnText}>
-                              Generate Scene {scene.sceneNumber} (+{video?.durationSeconds || 10}s Shot)
-                            </Text>
-                          </LinearGradient>
-                        </TouchableOpacity>
-                        )}
                     </TouchableOpacity>
                   );
                 })}
@@ -1661,24 +1627,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontStyle: 'italic',
     flex: 1,
-  },
-  generateSceneBtn: {
-    marginTop: 8,
-    borderRadius: 8,
-    overflow: 'hidden',
-  },
-  generateSceneGradient: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    gap: 6,
-  },
-  generateSceneBtnText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
   },
   playerWatermark: {
     position: 'absolute',

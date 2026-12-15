@@ -97,7 +97,7 @@ export default function GenerationScreen() {
               <View style={styles.policyIconCircle}>
                 <Ionicons name="shield-checkmark" size={28} color="#C084FC" />
               </View>
-              <Text style={styles.policyMainTitle}>Lazan Content Guidelines</Text>
+              <Text style={styles.policyMainTitle}>AI Content Policy</Text>
               <Text style={styles.policyMainSubtitle}>
                 AI Director Policy Education & Prompt Refactor Council
               </Text>

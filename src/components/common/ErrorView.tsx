@@ -122,6 +122,8 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     width: '100%',
+    maxWidth: 340,
+    flexDirection: 'column',
     gap: 12,
   },
 });

@@ -27,7 +27,7 @@ function sanitizeModerationText(text: string): string {
 }
 
 /**
- * Analyzes a prompt or script that triggered Google Omni's content guidelines,
+ * Analyzes a prompt or script that triggered the AI content policy,
  * educates the user on why it was flagged, and generates a policy-compliant refactor.
  */
 export async function analyzeAndRefactorPrompt(
@@ -39,7 +39,7 @@ export async function analyzeAndRefactorPrompt(
 
   try {
     if (!apiKey) {
-      throw new Error('Missing Gemini API key');
+      throw new Error('Missing AI service configuration');
     }
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
@@ -63,7 +63,7 @@ TASKS:
    - Formulates it as a safe, highly cinematic visual script suitable for diffusion.
 4. Provide 3 quick, practical bullet tips for creating Lazan AI-compliant video prompts.
 
-Never mention Google, Gemini, Omni, or any external provider name in any returned text.
+Never mention external provider names in any returned text.
 
 Respond in pure JSON without code fences:
 {

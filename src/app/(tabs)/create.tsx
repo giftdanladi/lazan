@@ -1308,7 +1308,7 @@ export default function CreateScreen() {
                 <View style={styles.guidelineSectionBlock}>
                   <View style={styles.guidelineSectionHeader}>
                     <Ionicons name="warning" size={16} color="#FBBF24" />
-                    <Text style={styles.guidelineSectionTitleYellow}>Restricted Content</Text>
+                    <Text style={styles.guidelineSectionTitleYellow}>Restricted by AI Policy</Text>
                   </View>
                   <Text style={styles.guidelineBullet}>• Real corporate trademarks or copyrighted franchises.</Text>
                   <Text style={styles.guidelineBullet}>• Graphic combat, firearms, weapons, or intense gore.</Text>

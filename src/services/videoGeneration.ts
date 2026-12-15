@@ -11,6 +11,21 @@ export function getFriendlyGenerationError(rawError: string): { title: string; m
 
   const normalized = rawError.toLowerCase();
   if (
+    normalized.includes('prohibited') ||
+    normalized.includes('policy') ||
+    normalized.includes('filtered out') ||
+    normalized.includes('violated') ||
+    normalized.includes('guidelines') ||
+    normalized.includes('blocked') ||
+    normalized.includes('safety')
+  ) {
+    return {
+      title: 'AI Content Policy',
+      message:
+        'Your prompt or script violated the AI content policy. Please adjust your idea and try again.',
+    };
+  }
+  if (
     normalized.includes('429') ||
     normalized.includes('quota') ||
     normalized.includes('resource_exhausted') ||
@@ -529,12 +544,16 @@ MANDATORY INTEGRATION INSTRUCTIONS FOR THE SCENES:
             },
           });
         } catch (err: any) {
-          const msg = err?.message || String(err);
+          const msg = (err?.message || String(err)).toLowerCase();
           // If blocked by Google's automated content guidelines, signal the policy event so users can be educated and give council
           if (
-            msg.includes('prohibited content') ||
+            msg.includes('prohibited') ||
+            msg.includes('policy') ||
+            msg.includes('filtered out') ||
+            msg.includes('violated') ||
             msg.includes('guidelines') ||
-            msg.includes('blocked')
+            msg.includes('blocked') ||
+            msg.includes('safety')
           ) {
             console.warn('[VideoGeneration] Omni rejected input due to prohibited content guidelines.');
             throw new OmniPolicyViolationError(msg, rawSubject);
